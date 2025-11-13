@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StudentCreateRequest;
 use Illuminate\Http\Request;
 use App\Models\Student;
 
@@ -12,76 +13,71 @@ class StudentController extends Controller
         $students = Student::all();
         return view('index', compact('students'));
     }
+
     public function create()
     {
         return view('create');
     }
-    public function store(Request $request)
+
+    public function store(StudentCreateRequest $request)
     {
         // dd($request->all());
-        $request->validate([
-            'name' => 'required',
-            'roll' => 'required|unique:students,roll',
-            'address' => 'required',
-            'phone' => 'required',
-            // 'image' => 'nullable|image|mimes:jpg,png,jpeg|max:2048',
-        ]);
-
-        $data = $request->only(['name', 'roll', 'address', 'phone']);
         $fileName = null;
         if ($request->hasFile('image')) {
             $file = $request->file('image');
             $filename = time() . '.' . $file->getClientOriginalExtension();
             $file->move(public_path('assets/images/students'), $filename);
-            $data['image'] = $filename;
+            $fileName = $filename;
         }
+        
+        Student::create([
+            'name' => $request->name,
+            'roll' => $request->roll,
+            'address' => $request->address,
+            'phone' => $request->phone,
+            'image' => $fileName,
+        ]);
 
-        Student::create($data);
-
-        return redirect()->route('student.index')->with('success', 'Student added successfully!');
+        return to_route('student.index')->with('success', 'Student added successfully!');
     }
-    public function edit($id)
+
+    public function edit(Student $student)
     {
-        $student = Student::findOrFail($id);
         return view('edit', compact('student'));
     }
 
-    public function update(Request $request, $id)
+    public function update(StudentCreateRequest $request, Student $student)
     {
-        $student = Student::findOrFail($id);
-        $request->validate([
-            'name' => 'required',
-            'roll' => 'required|unique:students,roll,' . $student->id,
-            'address' => 'required',
-            'phone' => 'required',
-            // 'image' => 'nullable|image|mimes:jpg,png,jpeg|max:2048',
-        ]);
-
-        $data = $request->only(['name', 'roll', 'address', 'phone']);
-
-
+        $fileName = $student->image;
         if ($request->hasFile('image')) {
             $file = $request->file('image');
             $filename = time() . '.' . $file->getClientOriginalExtension();
             $file->move(public_path('assets/images/students'), $filename);
-            $data['image'] = $filename;
+            $fileName = $filename;
         }
 
-        $student->update($data);
+        $student->update(
+            [
+                'name' => $request->name,
+                'roll' => $request->roll,
+                'address' => $request->address,
+                'phone' => $request->phone,
+                'image' => $fileName,
+            ]
+        );
 
-        return redirect()->route('student.index')->with('success', 'Student updated successfully!');
+        return to_route('student.index')->with('success', 'Student updated successfully!');
     }
 
-    public function delete($id)
+    public function delete(Student $student)
     {
-        $student = Student::findOrFail($id);
-
-        if ($student->image && file_exists(public_path('assets/images/students/' . $student->image))) {
-            unlink(public_path('assets/images/students/' . $student->image));
+        $path = public_path('assets/images/students/' . $student->image);
+        if ($student->image && file_exists($path)) {
+            unlink($path);
         }
 
         $student->delete();
 
-        return redirect()->route('student.index')->with('success', 'Student deleted successfully!');
+        return to_route('student.index')->with('success', 'Student deleted successfully!');
     }
 }
